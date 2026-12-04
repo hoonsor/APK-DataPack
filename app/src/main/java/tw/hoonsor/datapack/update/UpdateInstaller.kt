@@ -135,6 +135,7 @@ object UpdateInstaller {
     }
 
     internal fun reportFailure(context: Context, status: Int, message: String?) {
+        tw.hoonsor.log.HLog.w("Update", "安裝結果 status=$status：${message ?: ""}")
         val text = when (status) {
             PackageInstaller.STATUS_FAILURE_ABORTED -> return // 使用者按了取消，不用提示
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->

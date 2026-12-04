@@ -25,6 +25,7 @@ import tw.hoonsor.datapack.data.Repository
 import tw.hoonsor.datapack.data.Settings
 import tw.hoonsor.datapack.data.SourceEntity
 import tw.hoonsor.datapack.log.AppLog
+import tw.hoonsor.log.HLog
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
@@ -191,9 +192,15 @@ class SyncEngine(private val api: Supabase, private val dao: PackDao, private va
 }
 
 class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
-    override suspend fun doWork(): Result = when (Graph.sync.sync()) {
-        is SyncStatus.Failed -> Result.retry()
-        else -> Result.success()
+    override suspend fun doWork(): Result {
+        val r = try {
+            Graph.sync.sync()
+        } catch (e: Exception) {
+            HLog.e("Sync", "SyncWorker 例外", e)
+            throw e
+        }
+        HLog.i("Sync", "SyncWorker（第 ${runAttemptCount + 1} 次）→ ${r.javaClass.simpleName}")
+        return if (r is SyncStatus.Failed) Result.retry() else Result.success()
     }
 
     companion object {

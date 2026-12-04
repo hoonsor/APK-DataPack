@@ -44,7 +44,7 @@ app/src/main/java/tw/hoonsor/
    ├─ data/     Room（Db.kt）、Repository（唯一寫入入口）、Prefs（設定、Keystore）
    ├─ sync/     Supabase（登入、REST）、SyncEngine（push dirty、依 updated_at pull）
    ├─ capture/  Media（OCR、相簿、PDF）、Pipeline（擷取流程與 CaptureWorker）
-   ├─ ai/ query/ agent/ backup/ log/ update/
+   ├─ ai/ query/ agent/ backup/ log/ update/   （log/AppLog：畫面即時紀錄，每筆同時寫 HLog）
    └─ ui/       MainActivity（導覽與收件）、各畫面、Preview（LAB 預覽資料）
 web/            電腦精簡網頁
 scripts/        每晚本機匯出
@@ -59,6 +59,13 @@ scripts/        每晚本機匯出
 - **一筆工作只產生一筆資料**：名片多頁掃描時拆成多筆工作（`splitPages`）
 - **圖片通過防呆才進相簿**：之前只放 `filesDir/inbox`
 - **語音路徑可經 MiniMax 國際版**：倬 2026-10-31 決定，語音總控不改程式
+
+## 問題排查紀錄與自動備份（hoonsor-kit，v0.3.0）
+- 模組：`tw/hoonsor/backup/`（android-auto-backup 1.1.0）、`tw/hoonsor/log/`（android-logkit 1.0.0），**不要在這裡改**，要改先改模組庫 `D:\01-Project\44-共用模組庫`
+- `App.onCreate` 第一行 `HLog.init`（`DataPack`／`DataPack-LAB`），接著 `AutoBackup.logger`；Manifest 有 `HLogProvider`（`${applicationId}.hlog`）
+- **只有一套 Log**：程式照舊呼叫 `AppLog.info/warn/error`，AppLog 只留畫面用的環形緩衝，每筆同時 `HLog.log(...)`；檔案、輪替、匯出都由 HLog 負責。舊的 `files/app.log` 啟動時刪掉。匯出只有「問題排查紀錄」畫面的「分享 Log」「存成檔案」
+- 記錄點：`CaptureWorker`、`SyncWorker` 觸發與結果、Agent API `execute`（動作名＋結果碼＋耗時）、擷取／防呆／AI／查詢／同步的既有 AppLog、從檔案匯入、更新失敗、備份（`AutoBackup.logger`）。**不要記 OCR 全文、資料內容、檔名、查詢句、API key**，只記數量
+- 自選備份資料夾：設定 › 備份與還原 › 每日自動備份 卡片（`AutoBackup.setCustomFolder`）
 
 ## 絕對不要重踩的坑
 - **不要在 Raphael_Evaluation 啟用 `pgroonga`**：一啟用就多 146 MB，移除擴充後檔案還留著，MCP 的 postgres 角色清不掉（見交接紀錄）

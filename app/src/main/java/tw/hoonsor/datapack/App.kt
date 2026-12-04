@@ -20,6 +20,8 @@ import tw.hoonsor.datapack.query.QueryEngine
 import tw.hoonsor.datapack.sync.Supabase
 import tw.hoonsor.datapack.sync.SyncEngine
 import tw.hoonsor.datapack.sync.SyncWorker
+import tw.hoonsor.backup.AutoBackup
+import tw.hoonsor.log.HLog
 
 /** 全 APP 共用的單例 */
 object Graph {
@@ -63,10 +65,13 @@ object Graph {
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        // 問題排查紀錄（hoonsor-kit android-logkit）：最先初始化，後面出錯才記得到；AppLog 每筆也寫進這裡
+        HLog.init(this, if (packageName.endsWith(".lab")) "DataPack-LAB" else "DataPack")
+        AutoBackup.logger = AutoBackup.Logger { msg -> HLog.i("Backup", msg) }
         Graph.init(this)
         SyncWorker.schedulePeriodic(this)
         // 每日自動備份（hoonsor-kit android-auto-backup）：開著才排，已排好不重排
-        runCatching { tw.hoonsor.backup.AutoBackup.ensureScheduled(this) }
+        runCatching { AutoBackup.ensureScheduled(this) }.onFailure { HLog.e("Backup", "排程每日備份失敗", it) }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 Graph.scope.launch { Graph.sync.sync() }

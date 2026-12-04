@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import tw.hoonsor.agent.AgentRequest
+import tw.hoonsor.log.HLog
 import tw.hoonsor.agent.HoonsorAgent
 import tw.hoonsor.agent.HoonsorAgentProvider
 import tw.hoonsor.datapack.BuildConfig
@@ -111,7 +112,21 @@ class AgentProvider : HoonsorAgentProvider() {
     private fun openApp(extra: Intent.() -> Unit): String =
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).apply(extra).toUri(Intent.URI_INTENT_SCHEME)
 
-    override fun execute(request: AgentRequest): JSONObject = runBlocking {
+    override fun execute(request: AgentRequest): JSONObject {
+        val t0 = System.currentTimeMillis()
+        val res = try {
+            executeInner(request)
+        } catch (e: Exception) {
+            HLog.e("Agent", "${request.action} 例外", e)
+            throw e
+        }
+        // 只記動作名與結果碼，不記參數（查詢句、記住的事）與回覆內容
+        val code = if (res.optBoolean("ok")) "OK" else res.optJSONObject("error")?.optString("code") ?: "?"
+        HLog.i("Agent", "${request.action}${if (request.dryRun) "（dryRun）" else ""} → $code，${System.currentTimeMillis() - t0} ms")
+        return res
+    }
+
+    private fun executeInner(request: AgentRequest): JSONObject = runBlocking {
         if (!Graph.api.signedIn) return@runBlocking HoonsorAgent.fail(HoonsorAgent.PERMISSION_DENIED, "資料包還沒登入，請先打開 APP 登入")
         val p = request.params
         when (request.action) {

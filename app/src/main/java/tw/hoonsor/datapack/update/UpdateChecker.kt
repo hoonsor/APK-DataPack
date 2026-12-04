@@ -49,6 +49,7 @@ object UpdateChecker {
             if (VersionCompare.isNewer(release.tag, currentVersion)) CheckResult.Available(release) else CheckResult.UpToDate
         } catch (e: Exception) {
             Log.w(TAG, "檢查更新失敗", e)
+            tw.hoonsor.log.HLog.w("Update", "檢查更新失敗", e)
             CheckResult.Failed(e.message ?: e.javaClass.simpleName)
         }
     }

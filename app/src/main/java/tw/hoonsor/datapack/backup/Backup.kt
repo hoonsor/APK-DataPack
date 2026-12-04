@@ -107,7 +107,7 @@ object Backup {
         require(j.optString("app") == "tw.hoonsor.datapack") { "這不是資料包的備份檔" }
         require(j.optInt("schema") <= SCHEMA) { "備份比這個版本新，請先更新 APP" }
         exportToFile(ctx, beforeImport(ctx), withImages = false)
-        apply(j, replace)
+        apply(j, replace).also { tw.hoonsor.datapack.log.AppLog.info("backup", "從檔案匯入 $it 筆（${if (replace) "取代" else "合併"}）") }
     }
 
     suspend fun restoreBeforeImport(ctx: Context): Int = withContext(Dispatchers.IO) {

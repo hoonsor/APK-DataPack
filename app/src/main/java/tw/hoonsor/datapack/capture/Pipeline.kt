@@ -27,6 +27,7 @@ import tw.hoonsor.datapack.domain.OcrBlock
 import tw.hoonsor.datapack.domain.PackConfig
 import tw.hoonsor.datapack.domain.strings
 import tw.hoonsor.datapack.log.AppLog
+import tw.hoonsor.log.HLog
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -275,7 +276,14 @@ object Pipeline {
 
 class CaptureWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        val ok = Pipeline.runAll(applicationContext)
+        HLog.i("Capture", "CaptureWorker 開始（第 ${runAttemptCount + 1} 次）")
+        val ok = try {
+            Pipeline.runAll(applicationContext)
+        } catch (e: Exception) {
+            HLog.e("Capture", "CaptureWorker 例外", e)
+            throw e
+        }
+        HLog.i("Capture", "CaptureWorker 結束：${if (ok) "完成" else "等網路再跑"}")
         if (!ok) {
             // 連上網再跑；免費額度 429 也走這裡，等一下再試
             startWhenOnline(applicationContext)

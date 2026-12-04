@@ -56,6 +56,7 @@ import tw.hoonsor.datapack.log.AppLog
 import tw.hoonsor.datapack.sync.SyncStatus
 import tw.hoonsor.datapack.ui.theme.C
 import tw.hoonsor.datapack.update.UpdateCard
+import tw.hoonsor.log.HLog
 import tw.hoonsor.kit.llm.LlmJson
 
 @Composable
@@ -103,7 +104,7 @@ fun SettingsScreen(nav: Nav) {
         }
         if (show("備份", "匯出", "匯入", "還原")) OutlineButton("備份與還原", Modifier.fillMaxWidth()) { nav.push(Dest.Backup) }
         if (show("健康", "權限", "狀態")) OutlineButton("健康檢查", Modifier.fillMaxWidth()) { nav.push(Dest.Health) }
-        if (show("Log", "紀錄", "除錯")) OutlineButton("Log 紀錄", Modifier.fillMaxWidth()) { nav.push(Dest.Log) }
+        if (show("Log", "紀錄", "除錯", "排查", "匯出")) OutlineButton("問題排查紀錄（Log）", Modifier.fillMaxWidth()) { nav.push(Dest.Log) }
         if (show("測試", "語音", "API")) OutlineButton("立刻同步", Modifier.fillMaxWidth()) {
             scope.launch {
                 nav.toast(when (val r = Graph.sync.sync()) {
@@ -184,12 +185,27 @@ private fun AutoBackupSection() {
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
     val status = remember(on, busy) { AutoBackup.statusText(ctx) }
+    var folder by remember { mutableStateOf(AutoBackup.folderLabel(ctx, DataPackBackupSource())) }
+    var custom by remember { mutableStateOf(AutoBackup.customFolder(ctx) != null) }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree == null) return@rememberLauncherForActivityResult
+        runCatching { AutoBackup.setCustomFolder(ctx, tree) }
+            .onSuccess {
+                folder = AutoBackup.folderLabel(ctx, DataPackBackupSource())
+                custom = true
+                msg = "之後備份到：$folder"
+            }
+            .onFailure {
+                AppLog.error("backup", "自選備份資料夾失敗", it)
+                msg = "無法使用這個資料夾：${it.message}"
+            }
+    }
     Card {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Toggle("每天自動備份（含原圖）", on) { on = it; AutoBackup.setEnabled(ctx, it) }
             Text(status, color = C.muted, fontSize = 14.sp)
             Text(
-                "存到手機的 ${AutoBackup.folder(DataPackBackupSource())}，用 Dropsync 同步到 Dropbox。" +
+                "存到手機的 $folder，用 Dropsync 同步到 Dropbox（自選資料夾可直接選 Dropbox 或雲端硬碟同步的資料夾）。" +
                     "原圖只在這支手機上（雲端只存文字），所以自動備份一定含原圖，檔案會比較大。" +
                     "內容沒變就不另存，只留最近 ${AutoBackup.KEEP} 份。" +
                     "還原：用下面的「從檔案匯入」選備份檔（目前只還原文字資料；原圖在 zip 的 images/ 資料夾）。",
@@ -205,6 +221,15 @@ private fun AutoBackupSection() {
                     msg = err?.let { "備份失敗：$it" } ?: "已備份：${AutoBackup.lastFile(ctx) ?: ""}"
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlineButton("選擇備份資料夾", Modifier.weight(1f)) { pickFolder.launch(null) }
+                if (custom) OutlineButton("改回預設資料夾", Modifier.weight(1f)) {
+                    AutoBackup.setCustomFolder(ctx, null)
+                    folder = AutoBackup.folderLabel(ctx, DataPackBackupSource())
+                    custom = false
+                    msg = "之後備份到：$folder"
+                }
+            }
             msg?.let { Text(it, color = C.textSoft, fontSize = 14.sp) }
         }
     }
@@ -218,16 +243,37 @@ private fun Toggle(label: String, on: Boolean, change: (Boolean) -> Unit) {
     }
 }
 
+/**
+ * 問題排查紀錄：上半部是本次開啟後的即時紀錄（AppLog），下方按鈕匯出 HLog（hoonsor-kit android-logkit）的完整檔案：
+ * APP 版本、手機背景限制、結束原因、跨重開機的 Log、logcat。只有這一個匯出入口。
+ */
 @Composable
 fun LogScreen(nav: Nav) {
     val lines by AppLog.lines.collectAsState()
     var level by remember { mutableStateOf("全部") }
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tick by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    val hstatus = remember(tick, busy) { HLog.statusText(ctx) }
+    val saveLog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { HLog.writeReport(ctx, it) } } }
+            busy = false
+            nav.toast(if (r.isSuccess) "已存檔" else "存檔失敗：${r.exceptionOrNull()?.message}")
+        }
+    }
     val list = rememberLazyListState()
     val shown = lines.filter { level == "全部" || it.level == level }
     LaunchedEffect(shown.size) { if (shown.isNotEmpty()) list.scrollToItem(shown.lastIndex) }
     Column(Modifier.fillMaxSize()) {
-        Header("Log 紀錄", "${shown.size} 行，個資已遮罩", back = nav.pop)
+        Header("問題排查紀錄", "畫面上 ${shown.size} 行，個資已遮罩", back = nav.pop)
+        Text(
+            "記錄擷取、防呆、AI、同步、語音動作與錯誤（只記數量，不記資料內容與檔名）。出問題時分享或存檔給 AI 排查。檔案$hstatus",
+            color = C.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 20.dp),
+        )
         Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("全部", "I", "W", "E").forEach { l -> Chip(l, l == level) { level = l } }
         }
@@ -236,12 +282,20 @@ fun LogScreen(nav: Nav) {
                 Text(l.toString(), color = when (l.level) { "E" -> C.danger; "W" -> C.warn; else -> C.textSoft }, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
-            PrimaryButton("一鍵匯出 Log", Modifier.fillMaxWidth()) {
-                val dir = java.io.File(ctx.cacheDir, "share").apply { mkdirs() }
-                val f = java.io.File(dir, "datapack-log.txt").apply { writeText(AppLog.exportText()) }
-                val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
-                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "匯出 Log"))
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton(if (busy) "整理中…" else "分享 Log", Modifier.weight(1f), enabled = !busy) {
+                busy = true
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { runCatching { HLog.shareIntent(ctx) } }
+                    busy = false
+                    r.onSuccess { ctx.startActivity(it) }.onFailure { nav.toast("匯出失敗：${it.message}") }
+                }
+            }
+            OutlineButton("存成檔案", Modifier.weight(1f)) { if (!busy) saveLog.launch(HLog.exportName(ctx)) }
+            OutlineButton("清除", Modifier.weight(0.7f), color = C.danger, border = C.dangerLine) {
+                HLog.clear(ctx)
+                AppLog.clearScreen()
+                tick++
             }
         }
     }
