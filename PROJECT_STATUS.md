@@ -59,10 +59,10 @@
 ## 🔁 交接紀錄
 ### 2026-12-06｜電腦 A
 - **完成**：v0.4.0（worktree `D:\dev\wt\APK-DataPack-logkit`，分支 `feat/log-upload`，由 origin/main 切出，未 push）：HLog.java／HLogTest.kt 換成 android-logkit 1.1.0（專案沒有客製，直接覆蓋）；`SettingsScreens.kt` 的 `LogScreen` 加「傳給 Claude」主要按鈕（進行中顯示「整理中…」並停用）、上傳狀態與資料夾、自動上傳開關，原「分享 Log」改次要樣式；`DataPackAgent.kt` 加 `log_upload`（timeout 15 秒）；manifest、AGENT_API、README、AGENTS 同步
-- **決定＋原因**：`execute` 在 SDK 背景執行緒，所以 `log_upload` 直接同步呼叫 `HLog.upload`；動作只回檔名不回 Log 內容；標題用統一名稱「傳 Log 給 Claude」（超過協定的 8 字），`ManifestTest` 的標題長度檢查對 `log_upload` 放行
+- **決定＋原因**：`execute` 在 SDK 背景執行緒，所以 `log_upload` 直接同步呼叫 `HLog.upload`；動作只回檔名不回 Log 內容；標題用統一名稱「上傳 Log」（超過協定的 8 字），`ManifestTest` 的標題長度檢查對 `log_upload` 放行
 - **放棄＋原因**：無
 - **未完成**：模擬器驗證（主線做）；實機驗證（見任務進度）；push、合併、tag 由主線做
-- **下一步**：主線模擬器驗證 → 合併 → 發版（v0.3.0 還沒發，可併成一版）；語音總控 MANUAL.md 加「資料包 › 傳 Log 給 Claude」（主線統一寫）
+- **下一步**：主線模擬器驗證 → 合併 → 發版（v0.3.0 還沒發，可併成一版）；語音總控 MANUAL.md 加「資料包 › 上傳 Log」（主線統一寫）
 - **環境注意**：無新增環境變數；本機建置同上一筆
 
 ### 2026-12-05｜電腦 A

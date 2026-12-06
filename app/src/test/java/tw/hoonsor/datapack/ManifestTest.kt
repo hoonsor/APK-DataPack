@@ -21,8 +21,7 @@ class ManifestTest {
         DataPackAgentCatalog.actions.forEach { a ->
             val destructive = a.getString("risk") == "destructive"
             assertTrue(a.getString("name"), a.getJSONArray("examples").length() >= 2 || destructive)
-            // log_upload 的標題「傳 Log 給 Claude」是各 APP 統一的名稱，超過 8 字
-            assertTrue(a.getString("title").length in 2..8 || a.getString("name") == "log_upload")
+            assertTrue(a.getString("title").length in 2..8)
         }
         assertTrue(DataPackAgentCatalog.actions.any { it.getString("name").endsWith("_list") })
     }
