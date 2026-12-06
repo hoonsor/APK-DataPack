@@ -1,6 +1,6 @@
 # 賈維斯資料包（APK-DataPack）
 
-> 目前版本：v0.2.0（開發中 v0.3.0，branch `feat/logkit-backup`，未合併）｜ 最後更新：2026-12-05
+> 目前版本：v0.2.0（開發中 v0.4.0，branch `feat/log-upload`，未合併；v0.3.0 在 main 尚未發版）｜ 最後更新：2026-12-06
 
 ## ✅ 任務進度
 - [x] PRD 訪談與定案（docs/PRD.md）
@@ -19,6 +19,8 @@
 - [x] 每日自動備份（hoonsor-kit android-auto-backup 1.0.0）：含原圖、zip 輸出固定（JVM 測試通過）
 - [ ] 實機：每日自動備份（見交接紀錄 2026-11-10 的驗證清單）
 - [x] v0.3.0：android-auto-backup 升 1.1.0（自選備份資料夾）、android-logkit 1.0.0（問題排查紀錄，AppLog 每筆寫進 HLog、只留一個匯出入口）（2026-12-05）
+- [x] v0.4.0：android-logkit 升 1.1.0，問題排查紀錄加「傳給 Claude」按鈕、自動上傳開關與語音動作 `log_upload`（2026-12-06）
+- [ ] v0.4.0 實機驗證：① 設定 › 問題排查紀錄 → 按「傳給 Claude」→ Toast 顯示檔名，備份資料夾（預設 `Documents/HoonsorBackup/DataPack/`）出現 `DataPack-log-*.txt`，Dropsync 同步到 Dropbox ② 對語音總控說「把資料包的 Log 傳上去」→ 回覆「已經把賈維斯資料包的 Log 傳上去了」且資料夾多一份檔
 - [ ] v0.3.0 模擬器驗證（主線統一做）
 - [ ] v0.3.0 實機驗證：① 設定 › 備份與還原 →「選擇備份資料夾」選一個資料夾 → 說明文字顯示新位置 →「立即備份」→ 該資料夾出現 `DataPack-*.zip`（模擬器選資料夾會讓 System UI ANR，只能實機驗）②「改回預設資料夾」再備份 ③ 設定 › 問題排查紀錄 →「存成檔案」→ 檔案內有 APP Log、沒有資料內容與檔名 ④「分享 Log」到 LINE／雲端硬碟
 - [ ] 實機：真實名片與說明書走完拍照、清晰化、抽取、語音查詢、回原圖
@@ -28,6 +30,7 @@
 ## 🕘 版本歷程
 | 版本 | 日期 | commit | 變更 | 為什麼 |
 |---|---|---|---|---|
+| v0.4.0 | 2026-12-06 | feat/log-upload | android-logkit 1.0.0 → 1.1.0；問題排查紀錄加主要按鈕「傳給 Claude」、上傳狀態與資料夾、「自動傳給 Claude」開關；語音動作 `log_upload`（第 12 個） | 倬要省掉「匯出 → 傳電腦 → 貼給 Claude」，Log 直接進備份資料夾由 Dropsync 同步 |
 | v0.3.0 | 2026-12-05 | feat/logkit-backup | 每日自動備份可自選資料夾（android-auto-backup 1.1.0）；問題排查紀錄（android-logkit）：AppLog 每筆寫進 HLog，匯出改成「分享 Log」「存成檔案」並附手機背景限制與結束原因；記錄 CaptureWorker、SyncWorker、語音動作結果碼、匯入、更新失敗 | 倬要求每個 APP 都有可自選資料夾的每日備份與一鍵匯出給 AI 排查的 Log |
 | v0.2.0 | 2026-11-10 | feat/auto-backup | 每日自動備份到 `Documents/HoonsorBackup/DataPack/`（含原圖，Dropsync 同步到 Dropbox）；備份 zip 輸出固定（entry 時間＝資料時間、各表依 id 排序、原圖不再壓縮） | 原圖只在手機上，手機遺失就沒了；倬要每天自動備份 |
 | v0.1.0 | 2026-10-31 | a119b51 起 | 第一版：5 個資料包、擷取到查詢全流程、電腦網頁 | 倬要拍了就歸檔、用說的查 |
@@ -48,12 +51,20 @@
 
 ## ♻️ 可回收候選
 <!-- 介面穩定、實機用過後才勾選 -->
-- 已套用模組：android-auto-backup 1.1.0（`app/src/main/java/tw/hoonsor/backup/`）、android-logkit 1.0.0（`app/src/main/java/tw/hoonsor/log/`），不要在這裡改，要改先改模組庫
+- 已套用模組：android-auto-backup 1.1.0（`app/src/main/java/tw/hoonsor/backup/`）、android-logkit 1.1.0（`app/src/main/java/tw/hoonsor/log/`），不要在這裡改，要改先改模組庫
 - [ ] 固定輸出的備份 zip（entry 時間固定、圖片不壓縮）｜app/src/main/java/tw/hoonsor/datapack/backup/BackupZip.kt｜其他要備份檔案的 APP 套 android-auto-backup 時都會遇到「zip 每次雜湊不同」，可併入該模組當範例（等實機驗證）
 - [ ] Kotlin 個資遮罩｜app/src/main/java/tw/hoonsor/kit/pii/TwPii.kt｜MODULE_PLAN 預定：其他 Android APP 的 Log 遮罩（等實機驗證）
 - [ ] Kotlin LLM JSON 修復｜app/src/main/java/tw/hoonsor/kit/llm/LlmJson.kt｜MODULE_PLAN 預定：42 號與之後的 Android APP（等實機驗證）
 
 ## 🔁 交接紀錄
+### 2026-12-06｜電腦 A
+- **完成**：v0.4.0（worktree `D:\dev\wt\APK-DataPack-logkit`，分支 `feat/log-upload`，由 origin/main 切出，未 push）：HLog.java／HLogTest.kt 換成 android-logkit 1.1.0（專案沒有客製，直接覆蓋）；`SettingsScreens.kt` 的 `LogScreen` 加「傳給 Claude」主要按鈕（進行中顯示「整理中…」並停用）、上傳狀態與資料夾、自動上傳開關，原「分享 Log」改次要樣式；`DataPackAgent.kt` 加 `log_upload`（timeout 15 秒）；manifest、AGENT_API、README、AGENTS 同步
+- **決定＋原因**：`execute` 在 SDK 背景執行緒，所以 `log_upload` 直接同步呼叫 `HLog.upload`；動作只回檔名不回 Log 內容；標題用統一名稱「傳 Log 給 Claude」（超過協定的 8 字），`ManifestTest` 的標題長度檢查對 `log_upload` 放行
+- **放棄＋原因**：無
+- **未完成**：模擬器驗證（主線做）；實機驗證（見任務進度）；push、合併、tag 由主線做
+- **下一步**：主線模擬器驗證 → 合併 → 發版（v0.3.0 還沒發，可併成一版）；語音總控 MANUAL.md 加「資料包 › 傳 Log 給 Claude」（主線統一寫）
+- **環境注意**：無新增環境變數；本機建置同上一筆
+
 ### 2026-12-05｜電腦 A
 - **完成**：v0.3.0（worktree `D:\dev\wt\APK-DataPack-logkit`，分支 `feat/logkit-backup`，未 push）：android-auto-backup 1.0.0 → 1.1.0（專案檔只是舊版、沒有客製，直接換成 1.1.0）；安裝 android-logkit 1.0.0；`App.onCreate` 先 `HLog.init` 再設 `AutoBackup.logger`；Manifest 加 `HLogProvider`；自動備份卡片加「選擇備份資料夾」「改回預設資料夾」；Log 畫面改名「問題排查紀錄」，匯出改用 HLog；記錄點補 CaptureWorker、SyncWorker、Agent execute、從檔案匯入、更新失敗。`testProdDebugUnitTest`（48 項）與 `assembleProdDebug` 通過
 - **決定＋原因**：

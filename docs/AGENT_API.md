@@ -15,6 +15,7 @@
 | `item_delete` | 刪一筆資料 | destructive | `title` | 先 `NEEDS_CONFIRMATION` |
 | `backup_export` | 開備份畫面 | reversible | — | `NEEDS_UI` |
 | `backup_import` | 開還原畫面 | destructive | — | 先確認，再 `NEEDS_UI` |
+| `log_upload` | 把問題排查紀錄存到備份資料夾（Dropsync 同步後電腦上的 Claude 可讀） | reversible（15 秒） | — | `data.file`＝檔名；失敗 `INTERNAL` |
 
 例句見 `docs/agent-manifest.json`。
 `pack_query` 同時由資料包發一則「看原圖」通知，所以語音總控改寫回覆時漏掉來源也還能回到原圖。

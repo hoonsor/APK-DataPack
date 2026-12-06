@@ -87,6 +87,10 @@ object DataPackAgentCatalog {
             "backup_import", "還原資料包", "打開還原畫面，從備份檔匯入。一律先確認。", "destructive", obj(),
             listOf("從備份還原資料包", "匯入資料包備份", "還原資料包"),
         ),
+        HoonsorAgent.action(
+            "log_upload", "傳 Log 給 Claude", "把賈維斯資料包的問題排查紀錄（Log）存到備份資料夾，Dropsync 同步後電腦上的 Claude 就能直接讀。", "reversible", obj(),
+            listOf("把資料包的 Log 傳上去", "資料包剛剛怪怪的，把紀錄傳給電腦", "上傳資料包的 Log"),
+        ),
     )
 
     fun describe(version: String): JSONObject = HoonsorAgent.describe(APP, PACKAGE, version, DESCRIPTION, actions)
@@ -107,7 +111,7 @@ class AgentProvider : HoonsorAgentProvider() {
         return JSONObject().put("ok", issues.length() == 0).put("issues", issues)
     }
 
-    override fun timeoutMs(action: String): Long = if (action == "pack_query") 30_000L else HoonsorAgent.DEFAULT_TIMEOUT_MS
+    override fun timeoutMs(action: String): Long = when (action) { "pack_query" -> 30_000L; "log_upload" -> 15_000L; else -> HoonsorAgent.DEFAULT_TIMEOUT_MS }
 
     private fun openApp(extra: Intent.() -> Unit): String =
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).apply(extra).toUri(Intent.URI_INTENT_SCHEME)
@@ -142,8 +146,17 @@ class AgentProvider : HoonsorAgentProvider() {
             "backup_export" -> HoonsorAgent.needsUi("好，打開備份畫面", openApp { putExtra(MainActivity.EXTRA_BACKUP, true) })
             "backup_import" -> if (request.confirmToken == "restore") HoonsorAgent.needsUi("好，打開還原畫面", openApp { putExtra(MainActivity.EXTRA_BACKUP, true) })
             else HoonsorAgent.needsConfirmation("還原會改動現有資料", "restore")
+            "log_upload" -> logUpload()
             else -> HoonsorAgent.fail(HoonsorAgent.NOT_FOUND, "沒有這個動作：${request.action}")
         }
+    }
+
+    /** execute 在 SDK 背景執行緒，直接同步上傳（約 1～2 秒）；只回檔名，不回 Log 內容 */
+    private fun logUpload(): JSONObject = try {
+        val name = HLog.upload(context!!, HLog.REASON_VOICE)
+        HoonsorAgent.ok("已經把賈維斯資料包的 Log 傳上去了，Dropsync 同步後電腦就看得到。", JSONObject().put("file", name))
+    } catch (e: Exception) {
+        HoonsorAgent.fail(HoonsorAgent.INTERNAL, "Log 上傳失敗：${e.message}")
     }
 
     private suspend fun packList(): JSONObject {

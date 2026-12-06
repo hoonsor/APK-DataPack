@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.core.app.NotificationManagerCompat
 import com.google.android.gms.common.GoogleApiAvailability
 import kotlinx.coroutines.Dispatchers
@@ -147,11 +149,16 @@ fun BackupScreen(nav: Nav) {
             canRestore = Backup.hasBeforeImport(ctx)
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Header("備份與還原", back = nav.pop)
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AutoBackupSection()
-            Text("手動匯出與匯入", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+
+        Header("備份與還原", back = nav.pop)
+
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+            AutoBackupSection()
+
+            Text("手動匯出與匯入", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+
             Toggle("備份包含原圖（檔案會變大）", withImages) { withImages = it }
             OutlineButton("匯出到檔案", Modifier.fillMaxWidth(), min = 52.dp) { save.launch(Backup.fileName()) }
             OutlineButton("分享備份檔", Modifier.fillMaxWidth(), min = 52.dp) {
@@ -255,7 +262,10 @@ fun LogScreen(nav: Nav) {
     val scope = rememberCoroutineScope()
     var tick by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val hstatus = remember(tick, busy) { HLog.statusText(ctx) }
+    var auto by remember { mutableStateOf(HLog.isAutoUpload(ctx)) }
+    val uploadInfo = remember(tick, busy) { HLog.uploadStatusText(ctx) + "\n上傳到：" +HLog.uploadFolderLabel(ctx) }
     val saveLog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         busy = true
@@ -271,7 +281,7 @@ fun LogScreen(nav: Nav) {
     Column(Modifier.fillMaxSize()) {
         Header("問題排查紀錄", "畫面上 ${shown.size} 行，個資已遮罩", back = nav.pop)
         Text(
-            "記錄擷取、防呆、AI、同步、語音動作與錯誤（只記數量，不記資料內容與檔名）。出問題時分享或存檔給 AI 排查。檔案$hstatus",
+            "記錄擷取、防呆、AI、同步、語音動作與錯誤（只記數量，不記資料內容與檔名）。出問題時按「傳給 Claude」，或分享、存檔給 AI 排查。檔案$hstatus",
             color = C.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 20.dp),
         )
         Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -282,20 +292,39 @@ fun LogScreen(nav: Nav) {
                 Text(l.toString(), color = when (l.level) { "E" -> C.danger; "W" -> C.warn; else -> C.textSoft }, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton(if (busy) "整理中…" else "分享 Log", Modifier.weight(1f), enabled = !busy) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(uploadInfo, color = C.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            Toggle("自動傳給 Claude", auto) { auto = it; HLog.setAutoUpload(ctx, it) }
+            Text(
+                "每天一次，閃退或沒有回應後下次打開也會自動傳。存在跟每日備份同一個資料夾，只留最近 ${HLog.UPLOAD_KEEP} 份。",
+                color = C.muted, fontSize = 13.sp, lineHeight = 18.sp,
+            )
+            PrimaryButton(if (busy) "整理中…" else "傳給 Claude", Modifier.fillMaxWidth(), enabled = !busy) {
                 busy = true
-                scope.launch {
-                    val r = withContext(Dispatchers.IO) { runCatching { HLog.shareIntent(ctx) } }
-                    busy = false
-                    r.onSuccess { ctx.startActivity(it) }.onFailure { nav.toast("匯出失敗：${it.message}") }
+                HLog.uploadAsync(ctx, HLog.REASON_MANUAL) { name, err ->
+                    scope.launch {
+                        busy = false
+                        tick++
+                        nav.toast(if (err == null) "已存成 $name，Dropsync 同步後 Claude 就能讀" else "上傳失敗：$err")
+                    }
                 }
             }
-            OutlineButton("存成檔案", Modifier.weight(1f)) { if (!busy) saveLog.launch(HLog.exportName(ctx)) }
-            OutlineButton("清除", Modifier.weight(0.7f), color = C.danger, border = C.dangerLine) {
-                HLog.clear(ctx)
-                AppLog.clearScreen()
-                tick++
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlineButton("分享 Log", Modifier.weight(1f)) {
+                    if (busy) return@OutlineButton
+                    busy = true
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { runCatching { HLog.shareIntent(ctx) } }
+                        busy = false
+                        r.onSuccess { ctx.startActivity(it) }.onFailure { nav.toast("匯出失敗：${it.message}") }
+                    }
+                }
+                OutlineButton("存成檔案", Modifier.weight(1f)) { if (!busy) saveLog.launch(HLog.exportName(ctx)) }
+                OutlineButton("清除", Modifier.weight(0.7f), color = C.danger, border = C.dangerLine) {
+                    HLog.clear(ctx)
+                    AppLog.clearScreen()
+                    tick++
+                }
             }
         }
     }
