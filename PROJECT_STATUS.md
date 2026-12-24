@@ -32,6 +32,7 @@
 ## 🕘 版本歷程
 | 版本 | 日期 | commit | 變更 | 為什麼 |
 |---|---|---|---|---|
+| v0.6.0 | 2026-12-24 | kit/backup-1.3.0 | 共用模組升級：android-auto-backup 1.3.0、android-logkit 1.2.0（kit-add -Force，原檔未改）。桌面「App 備份位置」可以一次把這個 App 的備份改到統一資料夾；App 沒在跑時被叫起來備份不再失敗；「傳給 Claude」的 Log 跟著寫進同一個子資料夾 | 倬要從桌面統一管理各 App 的備份位置（108 號 v0.24.0） |
 | v0.5.0 | 2026-12-19 | feat/v0.5.0-backup-trigger | android-auto-backup 1.1.0 → 1.2.0；Manifest 登記 `BackupTriggerProvider`（signature 權限 AGENT） | 桌面 v0.22.0 儀表板要一鍵備份手機上所有自己的 App |
 | v0.4.0 | 2026-12-06 | feat/log-upload | android-logkit 1.0.0 → 1.1.0；問題排查紀錄加主要按鈕「傳給 Claude」、上傳狀態與資料夾、「自動傳給 Claude」開關；語音動作 `log_upload`（第 12 個） | 倬要省掉「匯出 → 傳電腦 → 貼給 Claude」，Log 直接進備份資料夾由 Dropsync 同步 |
 | v0.3.0 | 2026-12-05 | feat/logkit-backup | 每日自動備份可自選資料夾（android-auto-backup 1.1.0）；問題排查紀錄（android-logkit）：AppLog 每筆寫進 HLog，匯出改成「分享 Log」「存成檔案」並附手機背景限制與結束原因；記錄 CaptureWorker、SyncWorker、語音動作結果碼、匯入、更新失敗 | 倬要求每個 APP 都有可自選資料夾的每日備份與一鍵匯出給 AI 排查的 Log |
@@ -60,6 +61,13 @@
 - [ ] Kotlin LLM JSON 修復｜app/src/main/java/tw/hoonsor/kit/llm/LlmJson.kt｜MODULE_PLAN 預定：42 號與之後的 Android APP（等實機驗證）
 
 ## 🔁 交接紀錄
+### 2026-12-24／電腦 A（v0.6.0 共用模組升級，由 108 號桌面對話處理）
+- 完成：共用模組升級：android-auto-backup 1.3.0、android-logkit 1.2.0（kit-add -Force，原檔未改）。桌面「App 備份位置」可以一次把這個 App 的備份改到統一資料夾；App 沒在跑時被叫起來備份不再失敗；「傳給 Claude」的 Log 跟著寫進同一個子資料夾
+- 決定＋原因：次版本號＋1，沿用上次升模組的做法
+- 驗證：本機單元測試 53 項全過、正式版編譯通過（版號調整前跑的，版號改後由 CI 再跑）；這個 App 本身沒個別實測換位置
+- 未完成／下一步：實機確認：桌面設定 › App 備份位置，選統一資料夾、勾選這個 App、按「改到統一資料夾」，這一列變成 ✓
+- 環境：用工作樹從 origin/main 開 kit/backup-1.3.0 分支合併，沒動到其他分支；合併前標籤 pre-merge-v0.6.0
+
 ### 2026-12-19｜電腦 A
 - 完成：v0.5.0，android-auto-backup 升 1.2.0、Manifest 登記一鍵備份 provider；另把本機一筆沒推送的 Vite 升級（CVE-2026-140097）rebase 到遠端 v0.4.0 之後推上 main
 - 決定：版本用 v0.5.0（遠端已有 v0.4.0 Log 上傳）；kit-add 用一般安裝模式（.hoonsor-kit.json 的 files 是空的，-Update 會全部略過）
