@@ -214,7 +214,7 @@ private fun AutoBackupSection() {
             Text(
                 "存到手機的 $folder，用 Dropsync 同步到 Dropbox（自選資料夾可直接選 Dropbox 或雲端硬碟同步的資料夾）。" +
                     "原圖只在這支手機上（雲端只存文字），所以自動備份一定含原圖，檔案會比較大。" +
-                    "內容沒變就不另存，只留最近 ${AutoBackup.KEEP} 份。" +
+                    "內容沒變就不另存，${AutoBackup.KEEP_RULE}。" +
                     "還原：用下面的「從檔案匯入」選備份檔（目前只還原文字資料；原圖在 zip 的 images/ 資料夾）。",
                 color = C.textSoft, fontSize = 14.sp,
             )
